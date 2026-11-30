@@ -180,6 +180,24 @@ sub get_access_token {
 sub request_api_json {
     my ($self, %options) = @_;
 
+    my $plop = [];
+
+    my $data = do {
+        local $/ = undef;
+        if (!open my $fh, "<", "/tmp/toto.json") {
+            $self->{output}->add_option_msg(short_msg => "Could not open file $self->{option_results}->{$_} : $!");
+            $self->{output}->option_exit();
+        }
+        <$fh>;
+    };
+
+    my $decoded;
+    eval {
+        $decoded = JSON::XS->new->utf8->decode($data);
+    };
+    push @$plop, @{$decoded->{value}};
+    return $plop;
+
     if (!defined($self->{access_token})) {
         $self->{access_token} = $self->get_access_token(statefile => $self->{cache});
     }
@@ -494,6 +512,15 @@ sub get_applications {
 
     return $response;
 }
+
+sub get_service_principals {
+    my ($self, %options) = @_;
+
+    my $full_url = $self->{graph_endpoint} . '/v1.0/servicePrincipals?$select=id,appId,appDisplayName,keyCredentials,preferredTokenSigningKeyThumbprint';
+    my $response = $self->request_api_json(method => 'GET', full_url => $full_url, hostname => '');
+
+    return $response;
+}   
 
 1;
 
