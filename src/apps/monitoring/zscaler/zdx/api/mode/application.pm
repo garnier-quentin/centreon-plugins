@@ -99,6 +99,33 @@ sub set_counters {
                 output_template => 'Page fetch time: %sms',
                 perfdatas       => [ { template => '%s', min => 0, unit => 'ms', label_extra_instance => 1 } ]
             }
+        },
+        {
+            label  => 'rum-score',
+            nlabel => 'application.rum-score.value',
+            set    => {
+                key_values      => [ { name => 'rum_score' } ],
+                output_template => 'RUM score: %d',
+                perfdatas       => [ { template => '%d', min => 0, max => 100, label_extra_instance => 1 } ]
+            }
+        },
+        {
+            label  => 'page-load-time',
+            nlabel => 'application.page-load-time.milliseconds',
+            set    => {
+                key_values      => [ { name => 'page_load_tm' } ],
+                output_template => 'Page load time: %sms',
+                perfdatas       => [ { template => '%s', min => 0, unit => 'ms', label_extra_instance => 1 } ]
+            }
+        },
+        {
+            label  => 'dns-time',
+            nlabel => 'application.dns-time.milliseconds',
+            set    => {
+                key_values      => [ { name => 'dns_tm' } ],
+                output_template => 'DNS time: %sms',
+                perfdatas       => [ { template => '%s', min => 0, unit => 'ms', label_extra_instance => 1 } ]
+            }
         }
     ];
 }
@@ -117,6 +144,8 @@ sub manage_selection {
 
     my $apps = $options{custom}->get_apps( map {$_ => $self->{$_}} @_options);
 
+    my @metrics = ('pft', 'rum_score', 'page_load_tm', 'dns_tm');
+
     foreach my $app (@$apps) {
         $self->{application}->{ $app->{name} } = {
             name        => $app->{name},
@@ -124,12 +153,14 @@ sub manage_selection {
             total_users => $app->{total_users}
         };
 
-        if (defined($app->{pft}) && $app->{pft} == -1) {
-            $self->{output}->add_option_msg(long_msg => 'metric "pft" is skipped for app "' . $app->{name} . '" because its value is -1');
-            next;
-        }
+        foreach (@metrics) {
+            if (defined($app->{$_}) && $app->{$_} == -1) {
+                $self->{output}->add_option_msg(long_msg => 'metric "' . $_ . '" is skipped for app "' . $app->{name} . '" because its value is -1', debug => 1);
+                next;
+           }
 
-        $self->{application}->{ $app->{name} }->{pft} = $app->{pft};
+            $self->{application}->{ $app->{name} }->{$_} = $app->{$_};
+        }
     }
 
     return 1;
@@ -195,15 +226,35 @@ Threshold.
 
 Threshold.
 
-=item B<--add-metrics>
-
-Enables collection of metrics (page fetch time).
-
 =item B<--warning-page-fetch-time>
 
 Threshold in ms.
 
 =item B<--critical-page-fetch-time>
+
+Threshold in ms.
+
+=item B<--warning-rum-score>
+
+Threshold.
+
+=item B<--critical-rum-score>
+
+Threshold.
+
+=item B<--warning-page-load-time>
+
+Threshold in ms.
+
+=item B<--critical-page-load-time>
+
+Threshold in ms.
+
+=item B<--warning-dns-time>
+
+Threshold in ms.
+
+=item B<--critical-dns-time>
 
 Threshold in ms.
 

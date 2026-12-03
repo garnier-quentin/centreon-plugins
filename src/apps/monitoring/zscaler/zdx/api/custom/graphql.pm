@@ -196,11 +196,17 @@ sub request_devices {
                                     app_id { value }
                                     app_name { value }
                                     user_id { value }
-                                    pft {
-                                        avg
-                                    }
+                                    pft { avg }
                                 }
-                            } 
+                                rum_app_metrics {
+                                    app_id { value }
+                                    app_name { value }
+                                    user_id { value }
+                                    rum_score
+                                    page_load_tm { avg }
+                                    dns_tm { avg }
+                                }
+                            }
                         }
                     }
                 }
@@ -233,22 +239,34 @@ sub request_devices {
         foreach my $node (@{$decoded->{data}->{ZDX}->{devices}->{edges}}) {
             my $item = {
                 id => $node->{node}->{id}->{value},
-                app_metrics => [],
-                web_app_metrics => [],
                 user_info => []
             };
             foreach (@{$node->{node}->{app_metrics}}) {
+				$item->{app_metrics} = [] if (!defined($item->{app_metrics}));
                 push @{$item->{app_metrics}}, { app_name => $_->{app_name}->{value}, app_id => $_->{app_id}->{value}, zdx_score => $_->{zdx_score} };
             }
             foreach (@{$node->{node}->{user_info}}) {
                 push @{$item->{user_info}}, { user_id => $_->{user_id}->{value}, loc_id => $_->{loc_id}->{value}, loc_name => $_->{loc_name}->{value}, last_seen_ts => $_->{last_seen_ts} };
             }
             foreach (@{$node->{node}->{web_app_metrics}}) {
+                $item->{web_app_metrics} = [] if (!defined($item->{web_app_metrics}));
                 push @{$item->{web_app_metrics}}, {
                     user_id => $_->{user_id}->{value},
                     app_name => $_->{app_name}->{value},
                     app_id => $_->{app_id}->{value},
-                    pft => $_->{pft}
+                    pft => defined($_->{pft}->{avg}) ? $_->{pft}->{avg} : undef
+                };
+            }
+            foreach (@{$node->{node}->{rum_app_metrics}}) {
+                print "====LALALAL===\n";
+                $item->{rum_app_metrics} = [] if (!defined($item->{rum_app_metrics}));
+                push @{$item->{rum_app_metrics}}, {
+                    user_id => $_->{user_id}->{value},
+                    app_name => $_->{app_name}->{value},
+                    app_id => $_->{app_id}->{value},
+                    rum_score => $_->{rum_score},
+                    page_load_tm => defined($_->{page_load_tm}->{avg}) ? $_->{page_load_tm}->{avg} : undef,
+                    dns_tm => defined($_->{dns_tm}->{avg}) ? $_->{dns_tm}->{avg} : undef
                 };
             }
             
@@ -334,6 +352,24 @@ sub filter_location {
     return 1;
 }
 
+sub init_app {
+    my ($self, %options) = @_;
+
+    return {
+        id           => $options{app_id},
+        name         => $options{app_name},
+        score        => -1,
+        score_count  => 0,
+        total_users  => 0,
+        pft          => -1,
+        pft_count    => 0,
+        rum_count    => 0,
+        rum_score    => -1,
+        page_load_tm => -1,
+        dns_tm       => -1
+    };
+}
+
 sub get_apps {
     my ($self, %options) = @_;
 
@@ -353,15 +389,7 @@ sub get_apps {
                 $options{exclude_application_name});
 
             if (!defined($apps->{ $_->{app_id} })) {
-                $apps->{ $_->{app_id} } = {
-                    id          => $_->{app_id},
-                    name        => $_->{app_name},
-                    score       => -1,
-                    score_count => 0,
-                    total_users => 0,
-                    pft         => -1,
-                    pft_count   => 0
-                };
+                $apps->{ $_->{app_id} } = $self->init_app(app_id => $_->{app_id}, app_name => $_->{app_name});
             }
 
             $apps->{ $_->{app_id} }->{score} = 0
@@ -381,22 +409,43 @@ sub get_apps {
                 $options{exclude_application_name});
 
             if (!defined($apps->{ $_->{app_id} })) {
-                $apps->{ $_->{app_id} } = {
-                    id          => $_->{app_id},
-                    name        => $_->{app_name},
-                    score       => -1,
-                    score_count => 0,
-                    total_users => 0,
-                    pft         => -1,
-                    pft_count   => 0
-                };
+                $apps->{ $_->{app_id} } = $self->init_app(app_id => $_->{app_id}, app_name => $_->{app_name});
             }
 
             $apps->{ $_->{app_id} }->{pft} = 0
                 if ($apps->{ $_->{app_id} }->{pft} == -1);
 
-            $apps->{ $_->{app_id} }->{pft} +=  $_->{pft}->{avg};
+            $apps->{ $_->{app_id} }->{pft} += $_->{pft};
             $apps->{ $_->{app_id} }->{pft_count}++;
+            
+            $apps->{ $_->{app_id} }->{total_users}++
+                if (!defined($user_increment->{ $_->{app_id} }));
+           
+            $user_increment->{ $_->{app_id} } = 1;
+        }
+
+        foreach (@{$dev->{rum_app_metrics}}) {
+            next if (!is_empty($options{application_id}) && $options{application_id} ne $_->{app_id});
+            next if is_excluded(
+                $_->{app_name},
+                $options{include_application_name},
+                $options{exclude_application_name});
+
+            if (!defined($apps->{ $_->{app_id} })) {
+                $apps->{ $_->{app_id} } = $self->init_app(app_id => $_->{app_id}, app_name => $_->{app_name});
+            }
+
+            $apps->{ $_->{app_id} }->{rum_score} = 0
+                if ($apps->{ $_->{app_id} }->{rum_score} == -1);
+            $apps->{ $_->{app_id} }->{page_load_tm} = 0
+                if ($apps->{ $_->{app_id} }->{page_load_tm} == -1);
+            $apps->{ $_->{app_id} }->{dns_tm} = 0
+                if ($apps->{ $_->{app_id} }->{dns_tm} == -1);
+
+            $apps->{ $_->{app_id} }->{rum_score} += $_->{rum_score};
+            $apps->{ $_->{app_id} }->{page_load_tm} += $_->{page_load_tm};
+            $apps->{ $_->{app_id} }->{dns_tm} += $_->{dns_tm};
+            $apps->{ $_->{app_id} }->{rum_count}++;
             
             $apps->{ $_->{app_id} }->{total_users}++
                 if (!defined($user_increment->{ $_->{app_id} }));
@@ -408,17 +457,25 @@ sub get_apps {
     my $stats = [];
     foreach (values(%$apps)) {
         my $stat = {
-            id          => $_->{id},
-            name        => $_->{name},
-            score       => $_->{score},
-            total_users => $_->{total_users},
-            pft         => $_->{pft}
+            id           => $_->{id},
+            name         => $_->{name},
+            score        => $_->{score},
+            total_users  => $_->{total_users},
+            pft          => $_->{pft},
+            rum_score    => $_->{rum_score},
+            page_load_tm => $_->{page_load_tm},
+            dns_tm       => $_->{dns_tm}
         };
 
         $stat->{pft} = sprintf('%.2f', $stat->{pft} / $_->{pft_count})
             if ($_->{pft_count} > 0);
         $stat->{score} = sprintf('%.2f', $stat->{score} / $_->{score_count})
             if ($_->{score_count} > 0);
+        if ($_->{rum_count} > 0) {
+            $stat->{rum_score} = sprintf('%.2f', $stat->{rum_score} / $_->{rum_count});
+            $stat->{page_load_tm} = sprintf('%.2f', $stat->{page_load_tm} / $_->{rum_count});
+            $stat->{dns_tm} = sprintf('%.2f', $stat->{dns_tm} / $_->{rum_count});
+        }
 
         push @$stats, $stat;
     }
