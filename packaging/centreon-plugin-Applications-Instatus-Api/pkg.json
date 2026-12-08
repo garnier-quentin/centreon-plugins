@@ -1,0 +1,9 @@
+{
+    "pkg_name": "centreon-plugin-Applications-Instatus-Api",
+    "pkg_summary": "Centreon Plugin to monitor Instatus components using the public JSON API",
+    "plugin_name": "centreon_instatus_api.pl",
+    "files": [
+        "centreon/plugins/script_custom.pm",
+        "apps/instatus/api/"
+    ]
+}
