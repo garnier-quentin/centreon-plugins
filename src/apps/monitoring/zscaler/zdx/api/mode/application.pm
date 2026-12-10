@@ -137,6 +137,8 @@ sub check_options {
     foreach (@_options) {
         $self->{$_} = $self->{option_results}->{$_};
     }
+
+    $self->{option_results}->{no_data_status} = 'OK';
 }
 
 sub manage_selection {
@@ -148,10 +150,13 @@ sub manage_selection {
 
     foreach my $app (@$apps) {
         $self->{application}->{ $app->{name} } = {
-            name        => $app->{name},
-            score       => $app->{score},
-            total_users => $app->{total_users}
+            name        => $app->{name}
         };
+
+        $self->{application}->{ $app->{name} }->{score} = $app->{score} 
+            if ($app->{score} != -1);
+        $self->{application}->{ $app->{name} }->{total_users} = $app->{total_users} 
+            if ($app->{total_users} != -1);
 
         foreach (@metrics) {
             if (defined($app->{$_}) && $app->{$_} == -1) {

@@ -258,7 +258,6 @@ sub request_devices {
                 };
             }
             foreach (@{$node->{node}->{rum_app_metrics}}) {
-                print "====LALALAL===\n";
                 $item->{rum_app_metrics} = [] if (!defined($item->{rum_app_metrics}));
                 push @{$item->{rum_app_metrics}}, {
                     user_id => $_->{user_id}->{value},
@@ -484,7 +483,7 @@ sub get_apps {
             id          => $options{application_id} // -1,
             name        => $options{include_application_name} //"not found",
             score       => -1,
-            total_users => 0
+            total_users => -1
         } unless @$stats;
 
     return $stats;
