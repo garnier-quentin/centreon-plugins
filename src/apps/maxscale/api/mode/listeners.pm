@@ -157,7 +157,7 @@ You can use the following variables: C<%{name}>, C<%{state}>
 
 =item B<--warning-listener-status>
 
-Define the conditions to match for the status to be WARNING (default: C<%{state} =~ /Failed/i>).
+Define the conditions to match for the status to be WARNING (default: C<%{state} =~ /Stopped/i>).
 You can use the following variables: C<%{name}>, C<%{state}>
 
 =item B<--critical-listener-status>
