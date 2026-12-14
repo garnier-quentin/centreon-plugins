@@ -86,9 +86,9 @@ sub settings {
     my ($self, %options) = @_;
 
     return if $self->{settings_done};
-    $self->{http}->set_options(%{$self->{option_results}});
     $self->{option_results}->{credentials} = 1;
     $self->{option_results}->{basic} = 1;
+    $self->{http}->set_options(%{$self->{option_results}});
     $self->{settings_done} = 1;
 }
 
@@ -145,7 +145,7 @@ sub get_services {
 sub get_threads {
     my ($self, %options) = @_;
 
-    my $data = $self->request_api(endpoint => '/threads');
+    my $data = $self->request_api(endpoint => '/maxscale/threads');
     
     return $data->{data};
 }
