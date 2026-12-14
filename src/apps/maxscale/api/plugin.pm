@@ -30,7 +30,9 @@ sub new {
     bless $self, $class;
 
     $self->{modes} = {
-        'backends' => 'apps::maxscale::api::mode::backends'
+        'backends'  => 'apps::maxscale::api::mode::backends',
+        'listeners' => 'apps::maxscale::api::mode::listeners',
+        'services'  => 'apps::maxscale::api::mode::services',
     };
 
     $self->{custom_modes}->{api} = 'apps::maxscale::api::custom::api';

@@ -126,6 +126,22 @@ sub get_servers {
     return $data->{data};
 }
 
+sub get_listeners {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(endpoint => '/listeners');
+    
+    return $data->{data};
+}
+
+sub get_services {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(endpoint => '/services');
+    
+    return $data->{data};
+}
+
 1;
 
 __END__
