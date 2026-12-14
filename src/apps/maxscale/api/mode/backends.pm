@@ -28,6 +28,7 @@ use centreon::plugins::constants qw(:counters :values);
 use centreon::plugins::misc qw/is_excluded change_seconds/;
 use centreon::plugins::templates::catalog_functions qw(catalog_status_threshold_ng);
 use POSIX;
+use Digest::SHA qw(sha256_hex);
 
 my $unitdiv = { s => 1, w => 604800, d => 86400, h => 3600, m => 60 };
 my $unitdiv_long = { s => 'seconds', w => 'weeks', d => 'days', h => 'hours', m => 'minutes' };
@@ -128,7 +129,8 @@ sub set_counters {
         {
             label => 'backend-status',
             type => COUNTER_KIND_TEXT,
-            critical_default => '%{desiredState} ne %{operationalState}',
+            warning_default  => '%{flags} =~ /Need DNS lookup/ or (%{health} =~ /Running/ and %{role} =~ /unknown/)',
+            critical_default => '%{health} =~ /Down/ or %{flags} =~ /Auth Error/',
             set => {
                 key_values => [
                     { name => 'health' }, { name => 'role' },
@@ -140,7 +142,18 @@ sub set_counters {
             }
         }
     ];
-    
+
+    $self->{maps_counters}->{replication} = [
+        { label => 'backend-replication-lag', nlabel => 'backend.replication.lag.seconds', set => {
+                key_values => [  { name => 'lag' }, { name => 'name' } ],
+                output_template => 'replication lag: %s s',
+                perfdatas => [
+                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                ]
+            }
+        }
+    ];
+
     $self->{maps_counters}->{uptime} = [
         { label => 'backend-uptime', nlabel => 'backend.uptime', set => {
                 key_values => [ { name => 'uptime' }, { name => 'name' } ],
@@ -150,11 +163,46 @@ sub set_counters {
             }
         }
     ];
+ 
+    $self->{maps_counters}->{stats} = [
+        { label => 'backend-connections', nlabel => 'backend.connections.count', set => {
+                key_values => [  { name => 'connections' }, { name => 'name' } ],
+                output_template => 'connections: %s',
+                perfdatas => [
+                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                ]
+            }
+        },
+        { label => 'backend-total-connections', nlabel => 'backend.connections.total.count', set => {
+                key_values => [  { name => 'total_connections', diff => 1 }, { name => 'name' } ],
+                output_template => 'total connections: %s',
+                perfdatas => [
+                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                ]
+            }
+        },
+        { label => 'backend-active-operations', nlabel => 'backend.operations.active.count', set => {
+                key_values => [  { name => 'active_operations' }, { name => 'name' } ],
+                output_template => 'active operations: %s',
+                perfdatas => [
+                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                ]
+            }
+        },
+        { label => 'backend-failed-auths', nlabel => 'backend.auths.failed.count', set => {
+                key_values => [  { name => 'failed_auths', diff => 1 }, { name => 'name' } ],
+                output_template => 'failed auths: %s',
+                perfdatas => [
+                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                ]
+            }
+        },
+    ];
 }
 
 sub new {
     my ($class, %options) = @_;
-    my $self = $class->SUPER::new(package => __PACKAGE__, %options, force_new_perfdata => 1);
+    my $self = $class->SUPER::new(package => __PACKAGE__, %options, statefile => 1, force_new_perfdata => 1);
     bless $self, $class;
 
     $options{options}->add_options(arguments => {
@@ -202,7 +250,7 @@ sub manage_selection {
         next if is_excluded($backend->{attributes}->{node_id}, $self->{option_results}->{include_node_id}, $self->{option_results}->{exclude_node_id});
 
         my $health = $self->build_attr_state(default => 'unknown', status => ['Running', 'Down'], state => $backend->{attributes}->{state});
-        my $role = $self->build_attr_state(default => '-', status => ['Master', 'Relay Master', 'Slave', 'Binlog Relay', 'Synced'], state => $backend->{attributes}->{state});
+        my $role = $self->build_attr_state(default => 'unknown', status => ['Master', 'Relay Master', 'Slave', 'Binlog Relay', 'Synced'], state => $backend->{attributes}->{state});
         my $admin = $self->build_attr_state(default => '-', status => ['Maintenance', 'Draining', 'Drained'], state => $backend->{attributes}->{state});
         my $flags = $self->build_attr_state(default => '-', status => ['Auth Error', 'Need DNS lookup'], state => $backend->{attributes}->{state});
 
@@ -210,19 +258,55 @@ sub manage_selection {
             name => $backend->{attributes}->{name},
             status => {
                 name   => $backend->{attributes}->{name},
+                nodeId => $backend->{attributes}->{node_id},
                 health => $health,
                 role   => $role,
                 admin  => $admin,
                 flags  => $flags
             },
+            replication => {
+                name => $backend->{attributes}->{name},
+                lag  => $backend->{attributes}->{replication_lag}
+            },
             uptime => {
                 name   => $backend->{attributes}->{name},
                 uptime => $backend->{attributes}->{uptime}
+            },
+            stats => {
+                name              => $backend->{attributes}->{name},
+                failed_auths      => $backend->{attributes}->{statistics}->{failed_auths},
+                active_operations => $backend->{attributes}->{statistics}->{active_operations},
+                total_connections => $backend->{attributes}->{statistics}->{total_connections},
+                connections       => $backend->{attributes}->{statistics}->{connections}
             }
         };
 
         $self->{global}->{detected}++;
         $self->{global}->{master}++ if ($role =~ /Master/i);
+    }
+
+     $self->{cache_name} = 'maxscale_' . $self->{mode} . '_' . $options{custom}->get_connection_info() . '_' .
+        sha256_hex(
+            ($self->{option_results}->{filter_counters} // 'all') .
+            ($self->{option_results}->{include_name}) .
+            ($self->{option_results}->{exclude_name}) .
+            ($self->{option_results}->{include_node_id}) .
+            ($self->{option_results}->{exclude_node_id})
+        );
+}
+
+sub disco_format {
+    my ($self, %options) = @_;
+
+    $self->{output}->add_disco_format(elements => ['name', 'nodeId', 'health', 'role', 'admin', 'flags']);
+}
+
+sub disco_show {
+    my ($self, %options) = @_;
+
+    $self->manage_selection(%options);
+    foreach (values %{$self->{backends}}) {
+        $self->{output}->add_disco_entry(%{$_->{status}});
     }
 }
 
@@ -279,13 +363,53 @@ You can use the following variables: C<%{name}>, C<%{admin}>, C<%{role}>, C<%{he
 
 =item B<--warning-backend-status>
 
-Define the conditions to match for the status to be WARNING.
+Define the conditions to match for the status to be WARNING (default: C<%{flags} =~ /Need DNS lookup/ or (%{health} =~ /Running/ and %{role} =~ /unknown/)>).
 You can use the following variables:  C<%{name}>, C<%{admin}>, C<%{role}>, C<%{health}>, C<%{flags}>
 
 =item B<--critical-backend-status>
 
-Define the conditions to match for the status to be CRITICAL (default: C<%{desiredState} ne %{operationalState}>).
+Define the conditions to match for the status to be CRITICAL (default: C<%{health} =~ /Down/ or %{flags} =~ /Auth Error/>).
 You can use the following variables:  C<%{name}>, C<%{admin}>, C<%{role}>, C<%{health}>, C<%{flags}>
+
+=item B<--warning-backend-active-operations>
+
+Threshold.
+
+=item B<--critical-backend-active-operations>
+
+Threshold.
+
+=item B<--warning-backend-connections>
+
+Threshold.
+
+=item B<--critical-backend-connections>
+
+Threshold.
+
+=item B<--warning-backend-failed-auths>
+
+Threshold.
+
+=item B<--critical-backend-failed-auths>
+
+Threshold.
+
+=item B<--warning-backend-replication-lag>
+
+Threshold.
+
+=item B<--critical-backend-replication-lag>
+
+Threshold.
+
+=item B<--warning-backend-totalt-connections>
+
+Threshold.
+
+=item B<--critical-backend-total-connections>
+
+Threshold.
 
 =item B<--warning-backend-uptime>
 
