@@ -169,7 +169,7 @@ sub set_counters {
                 key_values => [  { name => 'connections' }, { name => 'name' } ],
                 output_template => 'connections: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'name' }
                 ]
             }
         },
@@ -177,7 +177,7 @@ sub set_counters {
                 key_values => [  { name => 'total_connections', diff => 1 }, { name => 'name' } ],
                 output_template => 'total connections: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'name' }
                 ]
             }
         },
@@ -185,7 +185,7 @@ sub set_counters {
                 key_values => [  { name => 'active_operations' }, { name => 'name' } ],
                 output_template => 'active operations: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'name' }
                 ]
             }
         },
@@ -193,10 +193,10 @@ sub set_counters {
                 key_values => [  { name => 'failed_auths', diff => 1 }, { name => 'name' } ],
                 output_template => 'failed auths: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'name' }
                 ]
             }
-        },
+        }
     ];
 }
 
@@ -403,7 +403,7 @@ Threshold.
 
 Threshold.
 
-=item B<--warning-backend-totalt-connections>
+=item B<--warning-backend-total-connections>
 
 Threshold.
 

@@ -33,6 +33,7 @@ sub new {
         'backends'  => 'apps::maxscale::api::mode::backends',
         'listeners' => 'apps::maxscale::api::mode::listeners',
         'services'  => 'apps::maxscale::api::mode::services',
+        'threads'   => 'apps::maxscale::api::mode::threads'
     };
 
     $self->{custom_modes}->{api} = 'apps::maxscale::api::custom::api';

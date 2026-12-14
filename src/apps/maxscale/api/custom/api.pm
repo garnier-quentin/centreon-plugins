@@ -142,6 +142,14 @@ sub get_services {
     return $data->{data};
 }
 
+sub get_threads {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(endpoint => '/threads');
+    
+    return $data->{data};
+}
+
 1;
 
 __END__

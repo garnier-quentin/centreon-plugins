@@ -94,49 +94,49 @@ sub set_counters {
     ];
 
     $self->{maps_counters}->{router} = [
-        { label => 'backend-replication-lag', nlabel => 'backend.replication.lag.seconds', set => {
-                key_values => [  { name => 'lag' }, { name => 'name' } ],
-                output_template => 'replication lag: %s s',
+        { label => 'service-router-queries', nlabel => 'service.router.queries.count', set => {
+                key_values => [  { name => 'queries', diff => 1 }, { name => 'id' } ],
+                output_template => 'router queries: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'id' }
                 ]
             }
         }
     ];
  
     $self->{maps_counters}->{stats} = [
-        { label => 'backend-connections', nlabel => 'backend.connections.count', set => {
-                key_values => [  { name => 'connections' }, { name => 'name' } ],
+        { label => 'service-connections', nlabel => 'service.connections.count', set => {
+                key_values => [  { name => 'connections' }, { name => 'id' } ],
                 output_template => 'connections: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'id' }
                 ]
             }
         },
-        { label => 'backend-total-connections', nlabel => 'backend.connections.total.count', set => {
-                key_values => [  { name => 'total_connections', diff => 1 }, { name => 'name' } ],
+        { label => 'service-total-connections', nlabel => 'service.connections.total.count', set => {
+                key_values => [  { name => 'total_connections', diff => 1 }, { name => 'id' } ],
                 output_template => 'total connections: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'id' }
                 ]
             }
         },
-        { label => 'backend-active-operations', nlabel => 'backend.operations.active.count', set => {
-                key_values => [  { name => 'active_operations' }, { name => 'name' } ],
+        { label => 'service-active-operations', nlabel => 'service.operations.active.count', set => {
+                key_values => [  { name => 'active_operations' }, { name => 'id' } ],
                 output_template => 'active operations: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'id' }
                 ]
             }
         },
-        { label => 'backend-failed-auths', nlabel => 'backend.auths.failed.count', set => {
-                key_values => [  { name => 'failed_auths', diff => 1 }, { name => 'name' } ],
+        { label => 'service-failed-auths', nlabel => 'service.auths.failed.count', set => {
+                key_values => [  { name => 'failed_auths', diff => 1 }, { name => 'id' } ],
                 output_template => 'failed auths: %s',
                 perfdatas => [
-                    { template => '%d', unit => 's', min => 0, label_extra_instance => 1, instance_use => 'name' }
+                    { template => '%d', min => 0, label_extra_instance => 1, instance_use => 'id' }
                 ]
             }
-        },
+        }
     ];
 }
 
@@ -161,32 +161,24 @@ sub manage_selection {
     $self->{global} = { detected => 0 };
     $self->{services} = {};
     foreach my $service (@$services) {
-        next if is_excluded($backend->{attributes}->{name}, $self->{option_results}->{include_name}, $self->{option_results}->{exclude_name});
+        next if is_excluded($service->{id}, $self->{option_results}->{include_id}, $self->{option_results}->{exclude_id});
 
-        $self->{services}->{ $backend->{attributes}->{name} } = {
-            name => $backend->{attributes}->{name},
+        $self->{services}->{ $service->{id} } = {
+            id => $service->{id},
             status => {
-                name   => $backend->{attributes}->{name},
-                nodeId => $backend->{attributes}->{node_id},
-                health => $health,
-                role   => $role,
-                admin  => $admin,
-                flags  => $flags
+                id    => $service->{id},
+                state => $service->{attributes}->{state}
             },
-            replication => {
-                name => $backend->{attributes}->{name},
-                lag  => $backend->{attributes}->{replication_lag}
-            },
-            uptime => {
-                name   => $backend->{attributes}->{name},
-                uptime => $backend->{attributes}->{uptime}
+            router => {
+                id      => $service->{id},
+                queries => $service->{attributes}->{router_diagnostics}->{queries}
             },
             stats => {
-                name              => $backend->{attributes}->{name},
-                failed_auths      => $backend->{attributes}->{statistics}->{failed_auths},
-                active_operations => $backend->{attributes}->{statistics}->{active_operations},
-                total_connections => $backend->{attributes}->{statistics}->{total_connections},
-                connections       => $backend->{attributes}->{statistics}->{connections}
+                id                => $service->{id},
+                failed_auths      => $service->{attributes}->{statistics}->{failed_auths},
+                active_operations => $service->{attributes}->{statistics}->{active_operations},
+                total_connections => $service->{attributes}->{statistics}->{total_connections},
+                connections       => $service->{attributes}->{statistics}->{connections}
             }
         };
 
@@ -257,51 +249,43 @@ You can use the following variables: C<%{id}>, C<%{state}>
 Define the conditions to match for the status to be CRITICAL (default: C<%{state} =~ /Allocated|Failed/i>).
 You can use the following variables: C<%{id}>, C<%{state}>
 
-=item B<--warning-backend-active-operations>
+=item B<--warning-service-active-operations>
 
 Threshold.
 
-=item B<--critical-backend-active-operations>
+=item B<--critical-service-active-operations>
 
 Threshold.
 
-=item B<--warning-backend-connections>
+=item B<--warning-service-connections>
 
 Threshold.
 
-=item B<--critical-backend-connections>
+=item B<--critical-service-connections>
 
 Threshold.
 
-=item B<--warning-backend-failed-auths>
+=item B<--warning-service-failed-auths>
 
 Threshold.
 
-=item B<--critical-backend-failed-auths>
+=item B<--critical-service-failed-auths>
 
 Threshold.
 
-=item B<--warning-backend-replication-lag>
+=item B<--warning-service-router-queries>
 
 Threshold.
 
-=item B<--critical-backend-replication-lag>
+=item B<--critical-service-router-queries>
 
 Threshold.
 
-=item B<--warning-backend-totalt-connections>
+=item B<--warning-service-total-connections>
 
 Threshold.
 
-=item B<--critical-backend-total-connections>
-
-Threshold.
-
-=item B<--warning-backend-uptime>
-
-Threshold.
-
-=item B<--critical-backend-uptime>
+=item B<--critical-service-total-connections>
 
 Threshold.
 

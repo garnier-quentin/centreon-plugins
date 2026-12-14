@@ -1,0 +1,9 @@
+{
+    "pkg_name": "centreon-plugin-Applications-Maxscale-Api",
+    "pkg_summary": "Centreon Plugin to monitor MariaDB MaxScale",
+    "plugin_name": "centreon_maxscale_api.pl",
+    "files": [
+        "centreon/plugins/script_custom.pm",
+        "apps/maxscale/api/"
+    ]
+}
