@@ -241,6 +241,51 @@ sub get_diagnostic_health {
     return $data;
 }
 
+sub get_user_password_validity {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'opersec',
+        eqctl_command => 'user-password-validity-list-json',
+        is_json       => 1
+    );
+
+    return $data;
+}
+
+sub get_ems_ntp_servers_status {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'opernet',
+        eqctl_command => 'ems-ntp-server-status'
+    );
+
+    return $data;
+}
+
+sub get_system_uptime {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'operloc',
+        eqctl_command => 'system-uptime'
+    );
+
+    return $data;
+}
+
+sub get_system_info {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'operloc',
+        eqctl_command => 'system-info'
+    );
+
+    return $data;
+}
+
 1;
 
 __END__
