@@ -286,6 +286,90 @@ sub get_system_info {
     return $data;
 }
 
+sub list_vm {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_api_command => '/safecore/vm/list',
+        is_json           => 1
+    );
+
+    return $data;
+}
+
+sub get_vm_stats {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'opernet',
+        eqctl_command => 'vm-guest-stats ' . $options{vm_name}
+    );
+
+    return $data;
+}
+
+sub get_host_conf_net {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'opernet',
+        eqctl_command => 'conf-net-show-json',
+        is_json       => 1
+    );
+
+    return $data;
+}
+
+sub get_host_load {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'opernet',
+        eqctl_command => 'system-load-json',
+        is_json       => 1
+    );
+
+    return $data;
+}
+
+sub get_vm_disk_size {
+    my ($self, %options) = @_;
+
+    my $size = $self->request_api(
+        eqctl_role    => 'opernet',
+        eqctl_command => 'vm-disk-size'
+    );
+
+    my $available = $self->request_api(
+        eqctl_api_command => '/safecore/vm/availableSpace',
+    );
+
+    return ($size, $available);
+}
+
+sub list_storage_adapter {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'operloc',
+        eqctl_command => 'storage-adapter-list'
+    );
+
+    return $data;
+}
+
+sub get_storage_virtual_drive_status {
+    my ($self, %options) = @_;
+
+    my $data = $self->request_api(
+        eqctl_role    => 'operloc',
+        eqctl_command => 'storage-virtual-drive-status-json ' . $options{storage_adapter_index},
+        is_json       => 1
+    );
+
+    return $data;
+}
+
 1;
 
 __END__
