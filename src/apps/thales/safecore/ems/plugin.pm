@@ -30,9 +30,10 @@ sub new {
     bless $self, $class;
 
     $self->{modes} = {
-        'health'  => 'apps::thales::safecore::ems::mode::health',
-        'ntp'     => 'apps::thales::safecore::ems::mode::ntp',
-        'status'  => 'apps::thales::safecore::ems::mode::status'
+        'health'              => 'apps::thales::safecore::ems::mode::health',
+        'ntp'                 => 'apps::thales::safecore::ems::mode::ntp',
+        'password-expiration' => 'apps::thales::safecore::ems::mode::passwordexpiration',
+        'status'              => 'apps::thales::safecore::ems::mode::status'
     };
 
     $self->{custom_modes}->{api} = 'apps::thales::safecore::custom::api';
