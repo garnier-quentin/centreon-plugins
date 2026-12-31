@@ -33,6 +33,7 @@ sub new {
         'health'              => 'apps::thales::safecore::ems::mode::health',
         'ntp'                 => 'apps::thales::safecore::ems::mode::ntp',
         'password-expiration' => 'apps::thales::safecore::ems::mode::passwordexpiration',
+        'system'              => 'apps::thales::safecore::ems::mode::system',
         'status'              => 'apps::thales::safecore::ems::mode::status'
     };
 
