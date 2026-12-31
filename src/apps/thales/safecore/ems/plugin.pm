@@ -31,6 +31,7 @@ sub new {
 
     $self->{modes} = {
         'health'  => 'apps::thales::safecore::ems::mode::health',
+        'ntp'     => 'apps::thales::safecore::ems::mode::ntp',
         'status'  => 'apps::thales::safecore::ems::mode::status'
     };
 
