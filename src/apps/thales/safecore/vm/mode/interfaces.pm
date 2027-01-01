@@ -18,7 +18,7 @@
 # limitations under the License.
 #
 
-package apps::thales::safecore::host::mode::interfaces;
+package apps::thales::safecore::vm::mode::interfaces;
 
 use base qw(centreon::plugins::templates::counter);
 
@@ -26,7 +26,7 @@ use strict;
 use warnings;
 use centreon::plugins::templates::catalog_functions qw(catalog_status_threshold_ng);
 use Digest::SHA qw(sha256_hex);
-use centreon::plugins::constants qw(:counters);
+use centreon::plugins::constants qw(:counters :values);
 use centreon::plugins::misc qw(is_excluded);
 
 sub custom_status_output {
@@ -53,7 +53,7 @@ sub custom_traffic_perfdata {
         $self->{output}->perfdata_add(
             nlabel    => $nlabel,
             unit      => 'b',
-            instances => $self->{result_values}->{display},
+            instances => [ $self->{result_values}->{vmName}, $self->{result_values}->{interfaceName} ],
             value     => $self->{result_values}->{traffic_counter},
             warning   => $warning,
             critical  => $critical,
@@ -62,7 +62,7 @@ sub custom_traffic_perfdata {
     } else {
         $self->{output}->perfdata_add(
             nlabel    => $self->{nlabel},
-            instances => $self->use_instances(extra_instance => $options{extra_instance}) ? $self->{result_values}->{display} : undef,
+            instances => [ $self->{result_values}->{vmName}, $self->{result_values}->{interfaceName} ],
             value     => sprintf('%d', $self->{result_values}->{traffic_per_seconds}),
             warning   => $warning,
             critical  => $critical,
@@ -125,7 +125,8 @@ sub custom_traffic_calc {
     }
 
     $self->{result_values}->{label} = $options{extra_options}->{label_ref};
-    $self->{result_values}->{display} = $options{new_datas}->{$self->{instance} . '_display'};
+    $self->{result_values}->{vmName} = $options{new_datas}->{$self->{instance} . '_vmName'};
+    $self->{result_values}->{interfaceName} = $options{new_datas}->{$self->{instance} . '_interfaceName'};
     return 0;
 }
 
@@ -139,7 +140,7 @@ sub custom_errors_perfdata {
         $self->{output}->perfdata_add(
             nlabel    => $nlabel,
             unit      => '%',
-            instances => $self->use_instances(extra_instance => $options{extra_instance}) ? $self->{result_values}->{display} : undef,
+            instances => [ $self->{result_values}->{vmName}, $self->{result_values}->{interfaceName} ],
             value     => sprintf('%.2f', $self->{result_values}->{prct}),
             warning   => $self->{perfdata}->get_perfdata_for_output(label => 'warning-' . $self->{thlabel}),
             critical  => $self->{perfdata}->get_perfdata_for_output(label => 'critical-' . $self->{thlabel}),
@@ -149,7 +150,7 @@ sub custom_errors_perfdata {
     } else {
         $self->{output}->perfdata_add(
             nlabel    => $self->{nlabel},
-            instances => $self->use_instances(extra_instance => $options{extra_instance}) ? $self->{result_values}->{display} : undef,
+            instances => [ $self->{result_values}->{vmName}, $self->{result_values}->{interfaceName} ],
             value     => $self->{result_values}->{used},
             warning   => $self->{perfdata}->get_perfdata_for_output(label => 'warning-' . $self->{thlabel}),
             critical  => $self->{perfdata}->get_perfdata_for_output(label => 'critical-' . $self->{thlabel}),
@@ -232,23 +233,28 @@ sub custom_errors_calc {
         $self->{result_values}->{label} = $options{extra_options}->{label_ref2};
     }
 
-    $self->{result_values}->{display} = $options{new_datas}->{$self->{instance} . '_display'};
+    $self->{result_values}->{vmName} = $options{new_datas}->{$self->{instance} . '_vmName'};
+    $self->{result_values}->{interfaceName} = $options{new_datas}->{$self->{instance} . '_interfaceName'};
     return 0;
 }
 
 sub prefix_interface_output {
     my ($self, %options) = @_;
 
-    return "Interface '" . $options{instance_value}->{display} . "' ";
+    return sprintf(
+        "Virtual machine '%s' interface '%s' ",
+        $options{instance_value}->{vmName},
+        $options{instance_value}->{interfaceName}
+    );
 }
 
 sub interface_long_output {
     my ($self, %options) = @_;
 
     return sprintf(
-        "checking interface '%s' [type: %s]",
-        $options{instance_value}->{display},
-        $options{instance_value}->{type}
+        "checking virtual machine '%s' interface '%s' ",
+        $options{instance_value}->{vmName},
+        $options{instance_value}->{interfaceName}
     );
 }
 
@@ -258,6 +264,12 @@ sub prefix_packets_in_output {
     return 'packets in ';
 }
 
+sub prefix_packets_out_output {
+    my ($self, %options) = @_;
+
+    return 'packets out ';
+}
+
 sub set_counters {
     my ($self, %options) = @_;
 
@@ -265,9 +277,10 @@ sub set_counters {
         { name               => 'interfaces', type => COUNTER_TYPE_MULTIPLE, cb_prefix_output => 'prefix_interface_output', cb_long_output => 'interface_long_output',
           indent_long_output => '    ', message_multiple => 'All interfaces are ok',
           group              => [
-              { name => 'status', type => COUNTER_MULTIPLE_INSTANCE, skipped_code => { NO_VALUE => 1 } },
-              { name => 'traffic', type => COUNTER_MULTIPLE_INSTANCE, skipped_code => { NO_VALUE => 1 } },
-              { name => 'packets_in', type => COUNTER_MULTIPLE_INSTANCE, cb_prefix_output => 'prefix_packets_in_output', skipped_code => { NO_VALUE => 1 } }
+              { name => 'status', type => COUNTER_MULTIPLE_INSTANCE, skipped_code => { NO_VALUE() => 1 } },
+              { name => 'traffic', type => COUNTER_MULTIPLE_INSTANCE, skipped_code => { NO_VALUE() => 1 } },
+              { name => 'packets_in', type => COUNTER_MULTIPLE_INSTANCE, cb_prefix_output => 'prefix_packets_in_output', skipped_code => { NO_VALUE() => 1 } },
+              { name => 'packets_out', type => COUNTER_MULTIPLE_INSTANCE, cb_prefix_output => 'prefix_packets_out_output', skipped_code => { NO_VALUE() => 1 } }
           ]
         }
     ];
@@ -278,7 +291,7 @@ sub set_counters {
             type             => COUNTER_KIND_TEXT,
             critical_default => '%{admstatus} eq "true" and %{opstatus} ne "true"',
             set              => {
-                key_values                     => [ { name => 'admstatus' }, { name => 'opstatus' }, { name => 'display' } ],
+                key_values                     => [ { name => 'admstatus' }, { name => 'opstatus' }, { name => 'vmName' }, { name => 'interfaceName' } ],
                 closure_custom_output          => $self->can('custom_status_output'),
                 closure_custom_perfdata        => sub { return 0; },
                 closure_custom_threshold_check => \&catalog_status_threshold_ng
@@ -288,7 +301,7 @@ sub set_counters {
 
     $self->{maps_counters}->{traffic} = [
         { label => 'in-traffic', nlabel => 'interface.traffic.in.bitspersecond', set => {
-            key_values                     => [ { name => 'in', diff => 1 }, { name => 'speed_in' }, { name => 'display' } ],
+            key_values                     => [ { name => 'in', diff => 1 }, { name => 'speed_in' }, { name => 'vmName' }, { name => 'interfaceName' } ],
             closure_custom_calc            => $self->can('custom_traffic_calc'), closure_custom_calc_extra_options => { label_ref => 'in' },
             closure_custom_output          => $self->can('custom_traffic_output'), output_error_template => 'traffic in: %s',
             closure_custom_perfdata        => $self->can('custom_traffic_perfdata'),
@@ -296,7 +309,7 @@ sub set_counters {
         }
         },
         { label => 'out-traffic', nlabel => 'interface.traffic.out.bitspersecond', set => {
-            key_values                     => [ { name => 'out', diff => 1 }, { name => 'speed_out' }, { name => 'display' } ],
+            key_values                     => [ { name => 'out', diff => 1 }, { name => 'speed_out' }, { name => 'vmName' }, { name => 'interfaceName' } ],
             closure_custom_calc            => $self->can('custom_traffic_calc'), closure_custom_calc_extra_options => { label_ref => 'out' },
             closure_custom_output          => $self->can('custom_traffic_output'), output_error_template => 'traffic out: %s',
             closure_custom_perfdata        => $self->can('custom_traffic_perfdata'),
@@ -307,7 +320,7 @@ sub set_counters {
 
     $self->{maps_counters}->{packets_in} = [
         { label => 'in-error', nlabel => 'interface.packets.in.error.count', set => {
-            key_values                     => [ { name => 'inerror', diff => 1 }, { name => 'total_in_packets', diff => 1 }, { name => 'display' } ],
+            key_values                     => [ { name => 'inerror', diff => 1 }, { name => 'total_in_packets', diff => 1 }, { name => 'vmName' }, { name => 'interfaceName' } ],
             closure_custom_calc            => $self->can('custom_errors_calc'), closure_custom_calc_extra_options => { label_ref1 => 'in', label_ref2 => 'error' },
             closure_custom_output          => $self->can('custom_errors_output'), output_error_template => 'error: %s',
             closure_custom_perfdata        => $self->can('custom_errors_perfdata'),
@@ -315,9 +328,29 @@ sub set_counters {
         }
         },
         { label => 'in-drop', nlabel => 'interface.packets.in.drop.count', set => {
-            key_values                        => [ { name => 'indrop', diff => 1 }, { name => 'total_in_packets', diff => 1 }, { name => 'display' } ],
+            key_values                        => [ { name => 'indrop', diff => 1 }, { name => 'total_in_packets', diff => 1 }, { name => 'vmName' }, { name => 'interfaceName' } ],
             closure_custom_calc               => $self->can('custom_errors_calc'),
             closure_custom_calc_extra_options => { label_ref1 => 'in', label_ref2 => 'drop' },
+            closure_custom_output             => $self->can('custom_errors_output'), output_error_template => 'drop: %s',
+            closure_custom_perfdata           => $self->can('custom_errors_perfdata'),
+            closure_custom_threshold_check    => $self->can('custom_errors_threshold')
+        }
+        }
+    ];
+
+    $self->{maps_counters}->{packets_out} = [
+        { label => 'out-error', nlabel => 'interface.packets.out.error.count', set => {
+            key_values                     => [ { name => 'outerror', diff => 1 }, { name => 'total_out_packets', diff => 1 }, { name => 'vmName' }, { name => 'interfaceName' } ],
+            closure_custom_calc            => $self->can('custom_errors_calc'), closure_custom_calc_extra_options => { label_ref1 => 'out', label_ref2 => 'error' },
+            closure_custom_output          => $self->can('custom_errors_output'), output_error_template => 'error: %s',
+            closure_custom_perfdata        => $self->can('custom_errors_perfdata'),
+            closure_custom_threshold_check => $self->can('custom_errors_threshold')
+        }
+        },
+        { label => 'out-drop', nlabel => 'interface.packets.out.drop.count', set => {
+            key_values                        => [ { name => 'outdrop', diff => 1 }, { name => 'total_out_packets', diff => 1 }, { name => 'vmName' }, { name => 'interfaceName' } ],
+            closure_custom_calc               => $self->can('custom_errors_calc'),
+            closure_custom_calc_extra_options => { label_ref1 => 'out', label_ref2 => 'drop' },
             closure_custom_output             => $self->can('custom_errors_output'), output_error_template => 'drop: %s',
             closure_custom_perfdata           => $self->can('custom_errors_perfdata'),
             closure_custom_threshold_check    => $self->can('custom_errors_threshold')
@@ -332,8 +365,10 @@ sub new {
     bless $self, $class;
 
     $options{options}->add_options(arguments => {
-        'include-interface-name:s'  => { name => 'include_interface_name',  default => '' },
-        'exclude-interface-name:s'  => { name => 'exclude_interface_name',  default => '' },
+        'include-vm-name:s'        => { name => 'include_vm_name',  default => '' },
+        'exclude-vm-name:s'        => { name => 'exclude_vm_name',  default => '' },
+        'include-interface-name:s' => { name => 'include_interface_name',  default => '' },
+        'exclude-interface-name:s' => { name => 'exclude_interface_name',  default => '' },
         'add-status'         => { name => 'add_status' },
         'add-traffic'        => { name => 'add_traffic' },
         'add-errors'         => { name => 'add_errors' },
@@ -398,71 +433,84 @@ sub check_options {
 sub manage_selection {
     my ($self, %options) = @_;
 
-    my $result = $options{custom}->get_host_conf_net();
+    my $config = $options{custom}->get_host_conf_net();
+    my $vports = {};
+    foreach my $vport (@{$config->{vports}}) {
+        $vports->{ $vport->{name} } = $vport;
+    }
 
-    foreach my $interfaces ((['bridge', [@{$result->{bridges}}]], ['link', [@{$result->{links}}]])) {
-        foreach my $interface (@{$interfaces->[1]}) {
-            next if is_excluded($interface->{name}, $self->{option_results}->{include_interface_name}, $self->{option_results}->{exclude_interface_name});
+    foreach my $vm (@{$config->{vms}}) {
+        next if is_excluded($vm->{name}, $self->{option_results}->{include_vm_name}, $self->{option_results}->{exclude_vm_name});
 
-            my $speed_in = defined($interface->{speed}) && $interface->{speed} =~ /^([0-9]+)$/ ? $interface->{speed} * 1000000 : '';
-            my $speed_out = defined($interface->{speed}) && $interface->{speed} =~ /^([0-9]+)$/ ? $interface->{speed} * 1000000 : '';
+        foreach my $portname (@{$vm->{ports}}) {
+            next if (!defined($vports->{$portname}));
 
-            my $name = $interface->{name};
-            if (defined($interface->{logical})) {
-                $name = $interface->{logical};
+            next if is_excluded($portname, $self->{option_results}->{include_interface_name}, $self->{option_results}->{exclude_interface_name});
+
+            my $id = $vm->{name} . '-' . $portname;
+            $self->{interfaces}->{$id} = { vmName => $vm->{name}, interfaceName => $portname };
+
+            my $stats = $options{custom}->get_vm_stats(vm_name => $vm->{name});
+            my ($in, $out);
+            my ($ipackets, $ierrors, $idrops, $opackets, $oerrors, $odrops);
+            if ($stats =~ /net\.(.*)\.name=$portname$/m) {
+                my $netid = $1;
+                $in = $1 * 8 if ($stats =~ /net\.$netid\.rx\.bytes=(\d+)/m);
+                $out = $1 * 8 if ($stats =~ /net\.$netid\.tx\.bytes=(\d+)/m);
+
+                $ipackets = $1 if ($stats =~ /net\.$netid\.rx\.pkts=(\d+)/m);
+                $ierrors = $1 if ($stats =~ /net\.$netid\.rx\.errs=(\d+)/m);
+                $idrops = $1 if ($stats =~ /net\.$netid\.rx\.drop=(\d+)/m);
+
+                $opackets = $1 if ($stats =~ /net\.$netid\.tx\.pkts=(\d+)/m);
+                $oerrors = $1 if ($stats =~ /net\.$netid\.tx\.errs=(\d+)/m);
+                $odrops = $1 if ($stats =~ /net\.$netid\.tx\.drop=(\d+)/m);
             }
-
-            $self->{interfaces}->{$name} = { display => $name, type => $interfaces->[0] };
 
             if (defined($self->{option_results}->{add_status}) || defined($options{disco})) {
-                $self->{interfaces}->{$name}->{status} = {
-                    display   => $name,
-                    admstatus => defined($interface->{admin_status}) && $interface->{admin_status} =~ /True|1/i ? 'true' : 'false',
-                    opstatus  => defined($interface->{oper_status}) && $interface->{oper_status} =~ /True|1/i ? 'true' : 'false'
+                $self->{interfaces}->{$id}->{status} = {
+                    vmName        => $vm->{name},
+                    interfaceName => $portname,
+                    admstatus     => defined($vports->{$portname}->{admin_status}) && $vports->{$portname}->{admin_status} =~ /True|1/i ? 'true' : 'false',
+                    opstatus      => defined($vports->{$portname}->{oper_status}) && $vports->{$portname}->{oper_status} =~ /True|1/i ? 'true' : 'false'
                 };
             }
-=pod
+
             if (defined($self->{option_results}->{add_traffic})) {
-                $self->{interfaces}->{$name}->{traffic} = {
-                    display => $name,
-                    speed_in => defined($self->{option_results}->{speed}) ? $self->{option_results}->{speed} : $speed_in,
-                    speed_out => defined($self->{option_results}->{speed}) ? $self->{option_results}->{speed} : $speed_out
+                $self->{interfaces}->{$id}->{traffic} = {
+                    vmName        => $vm->{name},
+                    interfaceName => $portname,
+                    speed_in => defined($self->{option_results}->{speed}) ? $self->{option_results}->{speed} : '',
+                    speed_out => defined($self->{option_results}->{speed}) ? $self->{option_results}->{speed} : '',
+                    in        => $in,
+                    out       => $out
                 }
             }
             if (defined($self->{option_results}->{add_errors})) {
-                $self->{interfaces}->{$name}->{packets_in}  = {
-                    display => $name
+                $self->{interfaces}->{$id}->{packets_in} = {
+                    vmName           => $vm->{name},
+                    interfaceName    => $portname,
+                    total_in_packets => $ipackets,
+                    inerror          => $ierrors,
+                    indrop           => $idrops
+                };
+
+                $self->{interfaces}->{$id}->{packets_out} = {
+                    vmName            => $vm->{name},
+                    interfaceName     => $portname,
+                    total_out_packets => $opackets,
+                    outerror          => $oerrors,
+                    outdrop           => $odrops
                 };
             };
-=cut
         }
     }
 
-    if (scalar(keys %{$self->{interfaces}}) <= 0) {
-        $self->{output}->add_option_msg(short_msg => "No interface found.");
-        $self->{output}->option_exit();
-    }
-
-=pod
-    foreach my $interface ((@{$result->{hw}->{entry}}, @{$result->{ifnet}->{ifnet}->{entry}})) {
-        next if (!defined($self->{interfaces}->{ $interface->{name} }));
-
-        if (defined($self->{option_results}->{add_traffic})) {
-            $self->{interfaces}->{ $interface->{name} }->{traffic}->{in} = $interface->{ibytes};
-            $self->{interfaces}->{ $interface->{name} }->{traffic}->{out} = $interface->{obytes};
-        }
-
-        if (defined($self->{option_results}->{add_errors})) {
-            $self->{interfaces}->{ $interface->{name} }->{packets_in}->{total_in_packets} = $interface->{ipackets};
-            $self->{interfaces}->{ $interface->{name} }->{packets_in}->{inerror} = $interface->{ierrors};
-            $self->{interfaces}->{ $interface->{name} }->{packets_in}->{indrop} = $interface->{idrops};
-        }
-    }
-=cut
-
-    $self->{cache_name} = 'thales_safecore_host_' . $options{custom}->get_connection_info() . '_' . $self->{mode} . '_' .
+    $self->{cache_name} = 'thales_safecore_vm_' . $options{custom}->get_connection_info() . '_' . $self->{mode} . '_' .
         sha256_hex(
             (defined($self->{option_results}->{filter_counters}) ? $self->{option_results}->{filter_counters} : '') . '_' .
+            (defined($self->{option_results}->{include_vm_name}) ? $self->{option_results}->{include_vm_name} : '') . '_' .
+            (defined($self->{option_results}->{exclude_vm_name}) ? $self->{option_results}->{exclude_vm_name} : '') . '_' .
             (defined($self->{option_results}->{include_interface_name}) ? $self->{option_results}->{include_interface_name} : '') . '_' .
             (defined($self->{option_results}->{exclude_interface_name}) ? $self->{option_results}->{exclude_interface_name} : '') . '_' .
             $self->{checking}
@@ -472,7 +520,7 @@ sub manage_selection {
 sub disco_format {
     my ($self, %options) = @_;
 
-    $self->{output}->add_disco_format(elements => ['name', 'type', 'admstatus', 'opstatus']);
+    $self->{output}->add_disco_format(elements => ['vmName', 'interfaceName', 'admstatus', 'opstatus']);
 }
 
 sub disco_show {
@@ -493,6 +541,14 @@ __END__
 Check interfaces.
 
 =over 8
+
+=item B<--include-vm-name>
+
+Include VM names (regexp).
+
+=item B<--exclude-vm-name>
+
+Exclude VM names (regexp).
 
 =item B<--include-interface-name>
 
@@ -532,11 +588,27 @@ Threshold.
 
 Threshold.
 
+=item B<--warning-out-drop>
+
+Threshold.
+
+=item B<--critical-out-drop>
+
+Threshold.
+
 =item B<--warning-in-error>
 
 Threshold.
 
 =item B<--critical-in-error>
+
+Threshold.
+
+=item B<--warning-out-error>
+
+Threshold.
+
+=item B<--critical-out-error>
 
 Threshold.
 

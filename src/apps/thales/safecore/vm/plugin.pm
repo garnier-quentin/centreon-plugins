@@ -18,7 +18,7 @@
 # limitations under the License.
 #
 
-package apps::thales::safecore::host::plugin;
+package apps::thales::safecore::vm::plugin;
 
 use strict;
 use warnings;
@@ -30,7 +30,7 @@ sub new {
     bless $self, $class;
 
     $self->{modes} = {
-        'interfaces' => 'apps::thales::safecore::host::mode::interfaces',
+        'interfaces' => 'apps::thales::safecore::vm::mode::interfaces',
     };
 
     $self->{custom_modes}->{api} = 'apps::thales::safecore::custom::api';
@@ -43,6 +43,6 @@ __END__
 
 =head1 PLUGIN DESCRIPTION
 
-Check SafeCore host hypervisor using EMS API.
+Check SafeCore virtual machines using EMS API.
 
 =cut
